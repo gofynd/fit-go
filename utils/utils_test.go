@@ -271,6 +271,10 @@ func TestTruncateString(t *testing.T) {
 		{"hello world", "...", "he...", 5},
 		{"hello", "...", "hello", 10},
 		{"hello", "...", "...", 3},
+		{"मुंबई", "…", "मु…", 3},
+		{"café", "…", "café", 4},
+		{"日本語", "•••", "••", 2},
+		{"abc😊def", "…", "abc😊…", 5},
 	}
 	for _, tt := range tests {
 		if got := TruncateString(tt.input, tt.maxLen, tt.suffix); got != tt.expected {
@@ -298,8 +302,16 @@ func TestCoalesce(t *testing.T) {
 }
 
 func TestSnakeCase(t *testing.T) {
-	if got := SnakeCase("ServiceName"); got != "service_name" {
-		t.Errorf("SnakeCase = %q", got)
+	tests := []struct{ input, expected string }{
+		{"ServiceName", "service_name"},
+		{"getHTTPResponse", "get_http_response"},
+		{"HTTPÉtat", "http_état"},
+		{"ÉÁValue", "éá_value"},
+	}
+	for _, tt := range tests {
+		if got := SnakeCase(tt.input); got != tt.expected {
+			t.Errorf("SnakeCase(%q) = %q, want %q", tt.input, got, tt.expected)
+		}
 	}
 }
 
@@ -348,11 +360,17 @@ func TestPadLeft(t *testing.T) {
 	if got := PadLeft("123", 5, '0'); got != "00123" {
 		t.Errorf("PadLeft = %q", got)
 	}
+	if got := PadLeft("猫", 3, '・'); got != "・・猫" {
+		t.Errorf("PadLeft = %q, want %q", got, "・・猫")
+	}
 }
 
 func TestPadRight(t *testing.T) {
 	if got := PadRight("123", 5, '0'); got != "12300" {
 		t.Errorf("PadRight = %q", got)
+	}
+	if got := PadRight("猫", 3, '・'); got != "猫・・" {
+		t.Errorf("PadRight = %q, want %q", got, "猫・・")
 	}
 }
 
@@ -363,7 +381,18 @@ func TestMaskString(t *testing.T) {
 }
 
 func TestEllipsisMiddle(t *testing.T) {
-	if got := EllipsisMiddle("abcdefghijklmnop", 10); got != "abc...mnop" {
-		t.Errorf("EllipsisMiddle = %q", got)
+	tests := []struct {
+		input, expected string
+		maxLen          int
+	}{
+		{"abcdefghijklmnop", "abc...mnop", 10},
+		{"日本語東京都", "日...都", 5},
+		{"😊猫犬", "😊猫", 2},
+		{"café", "café", 4},
+	}
+	for _, tt := range tests {
+		if got := EllipsisMiddle(tt.input, tt.maxLen); got != tt.expected {
+			t.Errorf("EllipsisMiddle(%q, %d) = %q, want %q", tt.input, tt.maxLen, got, tt.expected)
+		}
 	}
 }
