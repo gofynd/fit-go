@@ -20,22 +20,28 @@ import (
 	"fmt"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // ---------------------------------------------------------------------------
 // General string utilities for the fit.go framework.
 // ---------------------------------------------------------------------------
 
-// TruncateString truncates s to maxLen characters, appending suffix if
+// TruncateString truncates s to maxLen Unicode code points, including suffix if
 // truncation occurs. If maxLen is 0 or negative, s is returned unchanged.
 func TruncateString(s string, maxLen int, suffix string) string {
 	if maxLen <= 0 || len(s) <= maxLen {
 		return s
 	}
-	if len(suffix) >= maxLen {
-		return suffix[:maxLen]
+	runes := []rune(s)
+	if len(runes) <= maxLen {
+		return s
 	}
-	return s[:maxLen-len(suffix)] + suffix
+	suffixRunes := []rune(suffix)
+	if len(suffixRunes) >= maxLen {
+		return string(suffixRunes[:maxLen])
+	}
+	return string(runes[:maxLen-len(suffixRunes)]) + suffix
 }
 
 // TrimAndLower trims whitespace and converts a string to lowercase.
@@ -86,11 +92,12 @@ func SnakeCase(s string) string {
 	var b strings.Builder
 	b.Grow(len(s) + 4)
 
-	for i, r := range s {
+	runes := []rune(s)
+	for i, r := range runes {
 		if unicode.IsUpper(r) {
 			if i > 0 {
-				prev := rune(s[i-1])
-				if !unicode.IsUpper(prev) || (i+1 < len(s) && unicode.IsLower(rune(s[i+1]))) {
+				prev := runes[i-1]
+				if !unicode.IsUpper(prev) || (i+1 < len(runes) && unicode.IsLower(runes[i+1])) {
 					b.WriteByte('_')
 				}
 			}
@@ -222,37 +229,43 @@ func SplitAndTrim(s, sep string) []string {
 }
 
 // EllipsisMiddle truncates a string in the middle with an ellipsis if it
-// exceeds maxLen. Useful for logging long identifiers.
+// exceeds maxLen Unicode code points. Useful for logging long identifiers.
 //
-//	EllipsisMiddle("abcdefghijklmnop", 10) => "abcd...nop"
+//	EllipsisMiddle("abcdefghijklmnop", 10) => "abc...mnop"
 func EllipsisMiddle(s string, maxLen int) string {
 	if maxLen <= 0 || len(s) <= maxLen {
 		return s
 	}
+	runes := []rune(s)
+	if len(runes) <= maxLen {
+		return s
+	}
 	if maxLen < 5 {
-		return s[:maxLen]
+		return string(runes[:maxLen])
 	}
 	ellipsis := "..."
 	half := (maxLen - len(ellipsis)) / 2
 	remainder := maxLen - len(ellipsis) - half
-	return s[:half] + ellipsis + s[len(s)-remainder:]
+	return string(runes[:half]) + ellipsis + string(runes[len(runes)-remainder:])
 }
 
 // PadLeft pads a string on the left with the given padding character until it
-// reaches the desired length. If s is already at or above length, it is
-// returned unchanged.
+// reaches the desired number of Unicode code points. If s is already at or
+// above length, it is returned unchanged.
 func PadLeft(s string, length int, pad rune) string {
-	if len(s) >= length {
+	count := utf8.RuneCountInString(s)
+	if count >= length {
 		return s
 	}
-	return strings.Repeat(string(pad), length-len(s)) + s
+	return strings.Repeat(string(pad), length-count) + s
 }
 
 // PadRight pads a string on the right with the given padding character until
-// it reaches the desired length.
+// it reaches the desired number of Unicode code points.
 func PadRight(s string, length int, pad rune) string {
-	if len(s) >= length {
+	count := utf8.RuneCountInString(s)
+	if count >= length {
 		return s
 	}
-	return s + strings.Repeat(string(pad), length-len(s))
+	return s + strings.Repeat(string(pad), length-count)
 }
